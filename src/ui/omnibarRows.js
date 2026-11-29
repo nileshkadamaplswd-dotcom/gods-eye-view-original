@@ -1405,6 +1405,39 @@ export function createOmnibar({ layers = [], isEntity = () => false } = {}) {
     return [place, ...list.filter((item) => item.key !== place.key)];
   }
 
+  /**
+   * The selected item's inside view, worded as the card's view button
+   * (cockpitEntryFace): its glyph, and an application provider's own word
+   * ("CAB" reads "Cab of ICE 597").
+   */
+  function viewRow(view, name) {
+    const row = { key: 'sel:cockpit', kind: 'sel-cockpit', icon: view.icon };
+    if (view.kind === 'aircraft')
+      return {
+        ...row,
+        label: t('Cockpit behind {name}', { name }),
+        hint: t('Cockpit'),
+      };
+    if (view.kind === 'vessel')
+      return {
+        ...row,
+        label: t('Bridge of {name}', { name }),
+        hint: t('Bridge'),
+      };
+    if (view.kind === 'satellite')
+      return {
+        ...row,
+        label: t('Orbit with {name}', { name }),
+        hint: t('Orbit', { context: 'inside view' }),
+      };
+    const word = titleCase(view.label.toLocaleLowerCase());
+    return {
+      ...row,
+      label: t('{view} of {name}', { view: word, name }),
+      hint: word,
+    };
+  }
+
   /** Rows for the selected item, offered when the field is empty. */
   function selectionRows(selection) {
     const name = selection.title;
@@ -1412,7 +1445,8 @@ export function createOmnibar({ layers = [], isEntity = () => false } = {}) {
       {
         key: 'sel:fly',
         kind: 'sel-fly',
-        icon: 'my_location',
+        // As the card draws Track and Fly to.
+        icon: 'navigation',
         label: t('Fly to {name}', { name }),
         hint: selection.layerName,
       },
@@ -1421,23 +1455,13 @@ export function createOmnibar({ layers = [], isEntity = () => false } = {}) {
             {
               key: 'sel:follow',
               kind: 'sel-follow',
-              icon: 'navigation',
-              label: t('Follow {name}', { name }),
+              icon: 'my_location',
+              label: t('Track {name}', { name }),
               hint: t('Camera'),
             },
           ]
         : []),
-      ...(selection.canCockpit
-        ? [
-            {
-              key: 'sel:cockpit',
-              kind: 'sel-cockpit',
-              icon: 'airline_seat_recline_normal',
-              label: t('Cockpit behind {name}', { name }),
-              hint: t('Cockpit'),
-            },
-          ]
-        : []),
+      ...(selection.view ? [viewRow(selection.view, name)] : []),
       {
         key: 'sel:ask',
         kind: 'sel-ask',
@@ -1499,7 +1523,7 @@ export function createOmnibar({ layers = [], isEntity = () => false } = {}) {
    * @param {{
    *   places?: Array<object>,
    *   entities?: (text: string, options: {limit: number}) => Array<object>,
-   *   selection?: ?{title: string, layerName: string, canFollow: boolean, canCockpit: boolean},
+   *   selection?: ?{title: string, layerName: string, canFollow: boolean, view: ?{kind: string, icon: string, label: string}},
    *   viewPlace?: ?{name: string, state?: string, country?: string},
    *   counted?: ?{count: number, what: string, placeName: string, place: object, layer: object},
    * }} context

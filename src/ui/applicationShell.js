@@ -256,6 +256,9 @@ export class StyleManager extends ShellFacade {
       pickWorld: services.pickWorldFromScreen,
       regionalBrief: services.fetchRegionalBrief,
       spotWeather: services.fetchSpotWeather,
+      // On a phone, Context shows only as a sheet: opening the card opens it.
+      revealPanel: (panelId) => this.revealPanel(panelId),
+      trackedReadout: services.trackedReadoutControls,
       inspector: {
         counts: createLayerCounts({
           getCounts: getConfiguredLayerCounts,
@@ -535,6 +538,9 @@ export class StyleManager extends ShellFacade {
             useCockpitStore(applicationPinia()).publishOrbital(view),
           utilityLayout: (layout) =>
             useCockpitStore(applicationPinia()).publishUtilityLayout(layout),
+          // The entity card's view button runs the Cockpit's entry.
+          entry: (enter) =>
+            useCockpitStore(applicationPinia()).connectEntry(enter),
         },
         publishCockpitPortal: (slots) =>
           useDisplayStore(applicationPinia()).publishCockpitPortal(slots),

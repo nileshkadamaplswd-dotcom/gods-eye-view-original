@@ -956,6 +956,63 @@ test("what the host's entity lookup found is listed, one named exactly first", (
     assert.equal(omnibar.lookupQuery(text), text, text);
 });
 
+test("the selected item's rows word Track and draw its glyphs as the card does", () => {
+  const omnibar = createOmnibar({ layers: layers() });
+  const { rows } = omnibar.rows('', {
+    selection: {
+      title: 'UAL123',
+      layerName: 'Live Flights',
+      canFollow: true,
+      view: null,
+    },
+  });
+  const row = (kind) => rows.find((item) => item.kind === kind);
+  assert.equal(row('sel-follow')?.label, 'Track UAL123');
+  assert.equal(row('sel-follow')?.icon, 'my_location');
+  assert.equal(row('sel-fly')?.label, 'Fly to UAL123');
+  assert.equal(row('sel-fly')?.icon, 'navigation');
+  assert.equal(row('sel-cockpit'), undefined, 'no view, no view row');
+});
+
+test("the selected item's view row names its own view, as the card's view button does", () => {
+  const omnibar = createOmnibar({ layers: layers() });
+  // As the card's cockpitEntry() gives them (cockpitEntryFace).
+  for (const [title, view, label, hint] of [
+    [
+      'UAL123',
+      { kind: 'aircraft', icon: 'flight', label: 'COCKPIT' },
+      'Cockpit behind UAL123',
+      'Cockpit',
+    ],
+    [
+      'Ever Given',
+      { kind: 'vessel', icon: 'directions_boat', label: 'BRIDGE' },
+      'Bridge of Ever Given',
+      'Bridge',
+    ],
+    [
+      'ISS',
+      { kind: 'satellite', icon: 'satellite_alt', label: 'ORBIT' },
+      'Orbit with ISS',
+      'Orbit',
+    ],
+    [
+      'ICE 597',
+      { kind: 'train', icon: 'train', label: 'CAB' },
+      'Cab of ICE 597',
+      'Cab',
+    ],
+  ]) {
+    const { rows } = omnibar.rows('', {
+      selection: { title, layerName: 'Layer', canFollow: true, view },
+    });
+    const row = rows.find((item) => item.kind === 'sel-cockpit');
+    assert.equal(row?.label, label, view.kind);
+    assert.equal(row?.icon, view.icon, view.kind);
+    assert.equal(row?.hint, hint, view.kind);
+  }
+});
+
 test('a suggested place row keeps its kind and extent for framing', () => {
   const omnibar = createOmnibar({ layers: layers() });
   const extent = [-2.3199185, 53.5445923, -2.1468288, 53.3401044];
