@@ -79,10 +79,12 @@ import {
   publishBriefView,
   showBriefPage,
   setBriefAutoRotate,
+  setBriefInstrument,
   setBriefLiveOffered,
   startBriefRotation,
   stopBriefRotation,
   updateLocalPosition,
+  updateLocalFields,
   maybeRefreshRegionalBrief,
   renderRegionalBriefStatus,
   renderRegionalBrief,
@@ -101,6 +103,7 @@ import {
   setContextCollapsed,
   setSignalCollapsed,
   syncContextLayout,
+  syncInstrumentPlacement,
   syncSignalLayout,
 } from './cockpitLayout.js';
 import {
@@ -110,6 +113,7 @@ import {
   routeSceneDoubleClick,
 } from './cockpitInput.js';
 import { DEFAULT_RADAR_RANGE_NM, nextRadarRange } from '../cockpitRadar.js';
+import { endRadarChart } from './cockpitRadarChart.js';
 import { VESSEL_BRIDGE_PITCH_DEG } from '../cockpitSubjects.js';
 import { stepLook } from '../cockpitLook.js';
 import { createCockpitSubjectCaller } from '../cockpitSubjectProviders.js';
@@ -278,6 +282,8 @@ export class CockpitViewController {
     this.briefAutoRotateEnabled = false;
     /** Whether the briefing offers its LIVE page (the subject has a stream). */
     this.briefLiveOffered = false;
+    /** The instrument the briefing shows on a page, in a short window. */
+    this.briefInstrument = null;
     // Cockpit's views render what these receive.
     this.publishPresence = publish.presence ?? (() => {});
     this.publishBrief = publish.brief ?? (() => {});
@@ -291,6 +297,19 @@ export class CockpitViewController {
     this.publishOrbital = publish.orbital ?? (() => {});
     /** The bridge radar's range in nautical miles; kept across bridges. */
     this.radarRangeNm = DEFAULT_RADAR_RANGE_NM;
+    /** The radar's CHART and NAMES switches; kept across bridges too. */
+    this.radarChartOn = true;
+    this.radarNamesOn = false;
+    /**
+     * The chart's tile cache (made on the first bridge), its count of landed
+     * tiles, whether a bridge has used it since it was last emptied, the
+     * last chart presented and the last cable clip (cockpitRadarChart.js).
+     */
+    this.radarChartTiles = null;
+    this.radarChartTilesVersion = 0;
+    this.radarChartInUse = false;
+    this.radarChartMemo = null;
+    this.radarChartCables = null;
     this.presence = {
       active: false,
       entryAvailable: false,
@@ -309,6 +328,9 @@ export class CockpitViewController {
       // The Contact and briefing cards' collapse, which their toggles show.
       contextCollapsed: false,
       signalCollapsed: false,
+      // Whether the instrument is on a page of the briefing card (a short
+      // window) rather than in its own box under it.
+      instrumentInCard: false,
     };
     this.instruments = createInstrumentState();
     this.routeView = createRouteState();
@@ -391,10 +413,21 @@ export class CockpitViewController {
     this._listen(window, 'gev:cockpit-weather-state', (event) => {
       this.syncWeatherToggle(event?.detail?.enabled !== false);
     });
-    // The radar mounts only on a bridge, so its range button is delegated.
+    // The radar mounts only on a bridge, so its buttons are delegated: a
+    // click on the range steps to the next range, a right-click back to the
+    // previous; CHART and NAMES switch the chart and contact names.
     this._listen(document, 'click', (event) => {
-      if (event.target?.closest?.('#cockpit-radar-range'))
-        this.cycleRadarRange();
+      const target = event.target;
+      if (target?.closest?.('#cockpit-radar-range')) this.cycleRadarRange();
+      else if (target?.closest?.('#cockpit-radar-chart'))
+        this.toggleRadarChart();
+      else if (target?.closest?.('#cockpit-radar-names'))
+        this.toggleRadarNames();
+    });
+    this._listen(document, 'contextmenu', (event) => {
+      if (!event.target?.closest?.('#cockpit-radar-range')) return;
+      event.preventDefault();
+      this.cycleRadarRange(-1);
     });
     // The look-ahead button shows only on a turned bridge view; delegated.
     this._listen(document, 'click', (event) => {
@@ -650,11 +683,31 @@ export class CockpitViewController {
   updateRadar(info) {
     return updateRadar.call(this, info);
   }
-  /** Step the bridge radar to its next range and redraw it at once. */
-  cycleRadarRange() {
-    this.radarRangeNm = nextRadarRange(this.radarRangeNm);
+  /**
+   * Step the bridge radar's range and redraw it at once.
+   * @param {number} [step=1] 1 for the next range, -1 for the previous one.
+   */
+  cycleRadarRange(step = 1) {
+    this.radarRangeNm = nextRadarRange(this.radarRangeNm, step);
+    this.refreshRadar();
+  }
+  /** Switch the chart under the radar on or off, and redraw at once. */
+  toggleRadarChart() {
+    this.radarChartOn = !this.radarChartOn;
+    this.refreshRadar();
+  }
+  /** Switch contact names on the radar on or off, and redraw at once. */
+  toggleRadarNames() {
+    this.radarNamesOn = !this.radarNamesOn;
+    this.refreshRadar();
+  }
+  /** Redraw the bridge radar now, outside its tick. */
+  refreshRadar() {
     if (this.active && this.subjectKind === 'vessel' && this.lastSubjectInfo)
       this.updateRadar(this.lastSubjectInfo);
+  }
+  endRadarChart() {
+    return endRadarChart.call(this);
   }
   presentLook() {
     return presentLook.call(this);
@@ -745,6 +798,9 @@ export class CockpitViewController {
   setBriefLiveOffered(offered) {
     return setBriefLiveOffered.call(this, offered);
   }
+  setBriefInstrument(instrument) {
+    return setBriefInstrument.call(this, instrument);
+  }
   startBriefRotation(options) {
     return startBriefRotation.call(this, options);
   }
@@ -753,6 +809,9 @@ export class CockpitViewController {
   }
   updateLocalPosition(info) {
     return updateLocalPosition.call(this, info);
+  }
+  updateLocalFields(own, nowMs) {
+    return updateLocalFields.call(this, own, nowMs);
   }
   maybeRefreshRegionalBrief(info) {
     return maybeRefreshRegionalBrief.call(this, info);
@@ -805,6 +864,9 @@ export class CockpitViewController {
   }
   syncContextLayout() {
     return syncContextLayout.call(this);
+  }
+  syncInstrumentPlacement() {
+    return syncInstrumentPlacement.call(this);
   }
   syncSignalLayout() {
     return syncSignalLayout.call(this);

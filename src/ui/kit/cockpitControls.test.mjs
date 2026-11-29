@@ -28,9 +28,10 @@ const views = {
   // Display's and Radio's collapse and launcher buttons, Radio's Enable,
   // Previous, Play and Next, and the desktop rail's two items and glyphs.
   'panels/CockpitUtilityControls.vue': { buttons: 10, icons: 2 },
-  // Previous, Next, Auto, the card's collapse and the four page tabs (LIVE
-  // shows only with a stream); the first, second and fourth draw a glyph.
-  'panels/CockpitBriefing.vue': { buttons: 8, icons: 3 },
+  // Previous, Next, Auto, the card's collapse and the five page tabs (the
+  // instrument's shows only in a short window, LIVE only with a stream); the
+  // first, second and fourth draw a glyph.
+  'panels/CockpitBriefing.vue': { buttons: 9, icons: 3 },
   // Previous, Next, the card's collapse and Weather; three of them draw a
   // glyph, and the nearest contact's arrow is the fourth.
   'panels/CockpitContext.vue': { buttons: 4, icons: 4 },
@@ -42,8 +43,8 @@ const views = {
   // The LIVE page's Previous, Next, Play and Try again; the first three draw
   // a glyph.
   'panels/CockpitLivePage.vue': { buttons: 4, icons: 3 },
-  // The range step.
-  'panels/CockpitRadar.vue': { buttons: 1, icons: 0 },
+  // The range step, CHART and NAMES.
+  'panels/CockpitRadar.vue': { buttons: 3, icons: 0 },
   // The flight plan's arrow.
   'panels/CockpitRoute.vue': { buttons: 0, icons: 1 },
   // Readouts only.
@@ -99,8 +100,9 @@ test('the pressed toggles take the kit pressed state', () => {
     (view) =>
       view.match(tag(String.raw`<UiButton\bATTRS\s:pressed=ATTRS>`, 'g')) ?? [],
   );
-  // Radio's Enable, the briefing's Auto and the Contact card's Weather.
-  assert.equal(pressed.length, 3);
+  // Radio's Enable, the briefing's Auto, the Contact card's Weather and the
+  // radar's CHART and NAMES.
+  assert.equal(pressed.length, 5);
   for (const button of pressed) assert.match(button, /:pressed="Boolean\(/);
   assert.match(
     markup['panels/CockpitUtilityControls.vue'],

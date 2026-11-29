@@ -1,7 +1,11 @@
 import { distance } from '../../geo/vector.js';
 import { t, msg } from '../../i18n/index.js';
 import { vesselCockpitInfo } from './cockpitSubject.js';
-import { NON_VESSEL_STYLES, vesselTypeCss } from '../../data/vesselLabels.js';
+import {
+  NON_VESSEL_STYLES,
+  displayVesselType,
+  vesselTypeCss,
+} from '../../data/vesselLabels.js';
 import { nonVesselKind, normalizeMmsi } from '../../data/vesselTypes.js';
 import { greatCircleMeters } from '../../geoDistance.js';
 
@@ -509,8 +513,9 @@ export function createQueries({
      * @param {number} [maxCount=60] Maximum entries to return.
      * @returns {Array<{ id: string, name: string, latitude: number,
      *   longitude: number, course: number|null, heading: number|null,
-     *   type: string, color: string, stale: boolean }>} Empty while the
-     *   layer is off. A ship with no id has an `unkeyed:` id.
+     *   type: string, typeLabel: string, color: string, stale: boolean }>}
+     *   Empty while the layer is off. A ship with no id has an `unkeyed:`
+     *   id. `typeLabel` is the type as the card words it, '' when unknown.
      */
     getRadarContacts(lat, lon, rangeM, maxCount = 60) {
       const records = state.records.all;
@@ -548,6 +553,7 @@ export function createQueries({
         course: finite(record.course),
         heading: finite(record.heading),
         type: String(record.type || ''),
+        typeLabel: displayVesselType(record.type),
         color: radarColor(record),
         stale: (record.missedRefreshes || 0) > 0,
       }));

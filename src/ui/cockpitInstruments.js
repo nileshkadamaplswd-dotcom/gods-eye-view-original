@@ -29,6 +29,7 @@ import {
   formatCockpitCoordinate,
 } from './cockpitPresentation.js';
 import { createVisionState } from './cockpitInstrumentState.js';
+import { updateBridgeSignals } from './cockpitSignals.js';
 import { unitLabel } from './unitLabels.js';
 import {
   VESSEL_BRIDGE_PITCH_DEG,
@@ -42,6 +43,11 @@ import {
   radarRangeM,
   radarRangeNm,
 } from '../cockpitRadar.js';
+import {
+  endRadarChart,
+  presentRadarChart,
+  radarNames,
+} from './cockpitRadarChart.js';
 
 /** A transponder status name (src/data/aircraftEmergency.js) for the HUD. */
 const emergencyLabel = ({ name }) => t(name).toUpperCase();
@@ -393,8 +399,9 @@ export function updateHud(
 
 /**
  * Present the bridge readouts: speed and course over ground, true heading,
- * the vessel type and its assumed eye height. Contact navigation and Live
- * Signals stay aircraft-only, so the Contact card is withdrawn.
+ * the vessel type and its assumed eye height. Contact navigation stays
+ * aircraft-only, so the Contact card is withdrawn; Live Signals lists the
+ * radar's nearest ships, read-only.
  */
 function updateVesselHud(info, nowMs, forceContext) {
   this.lastSubjectInfo = info;
@@ -480,15 +487,12 @@ function updateVesselHud(info, nowMs, forceContext) {
   ) {
     this.lastContextUpdateMs = nowMs;
     this.updateLocalPosition(info);
+    // The field layers are read where the camera rides, as the radar is.
+    this.updateLocalFields(this.vesselFix ?? info, nowMs);
     this.maybeRefreshRegionalBrief(info);
-    this.updateRadar(info);
+    const contacts = this.updateRadar(info);
     this.showContextCard(false);
-    this.pushCockpitSignal(
-      'context-status',
-      'info',
-      t('CONTACT NAVIGATION OFF'),
-      t('THE BRIDGE STAYS WITH THE SELECTED VESSEL'),
-    );
+    updateBridgeSignals.call(this, contacts);
   }
 }
 
@@ -499,12 +503,14 @@ function updateVesselHud(info, nowMs, forceContext) {
  * fixes, where the vessel layer draws them, so the scope matches the
  * window.
  * @param {object} info The vessel subject (`readVesselInfo`).
+ * @returns {object[]} The contacts drawn, nearest first; empty with no radar.
  */
 export function updateRadar(info) {
   const layer = this.services.aisLiveVesselsLayer;
   if (!info || typeof layer?.getRadarContacts !== 'function') {
     this.publishRadar(null);
-    return;
+    endRadarChart.call(this);
+    return [];
   }
   const rangeNm = radarRangeNm(this.radarRangeNm);
   const own = this.vesselFix ?? info;
@@ -514,23 +520,36 @@ export function updateRadar(info) {
     radarRangeM(rangeNm),
     RADAR_MAX_CONTACTS,
   );
+  const headingDeg = normalizeHeading(this.heading ?? info.track ?? 0);
   const picture = radarPicture(
     {
       latitude: own.latitude,
       longitude: own.longitude,
-      headingDeg: normalizeHeading(this.heading ?? info.track ?? 0),
+      headingDeg,
       courseDeg: info.course,
     },
     contacts,
     rangeNm,
   );
+  const { chart, credit } = presentRadarChart.call(this, {
+    latitude: Number(own.latitude),
+    longitude: Number(own.longitude),
+    headingDeg,
+    rangeNm,
+  });
   this.publishRadar({
     ...picture,
     // A plural, as the ring spacing is: ru «3 МОР. МИЛИ», «12 МОР. МИЛЬ».
     rangeLabel: tn(rangeNm, '{range} NM', '{range} NM', {
       range: formatNumber(rangeNm),
     }),
+    chartOn: this.radarChartOn,
+    namesOn: this.radarNamesOn,
+    chart,
+    credit,
+    names: radarNames.call(this, picture.contacts),
   });
+  return picture.contacts;
 }
 
 /** Show the AIS voyage destination; it is crew-entered text, not a place. */

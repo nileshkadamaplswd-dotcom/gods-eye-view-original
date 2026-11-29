@@ -19,6 +19,7 @@ import { findCamera } from '../render/rendererOf.js';
 import { enterCockpitWithTracking } from '../cockpitTracking.js';
 import { cockpitVisionModeForStyle } from '../cockpitVisionPolicy.js';
 import { readEntityRecord } from '../data/entityRecords.js';
+import { fieldValuesAt } from './cockpitBriefing.js';
 
 /** Own Cockpit entry/rollback, readouts and the single Display portal. */
 export class CockpitCoordinator {
@@ -72,6 +73,7 @@ export class CockpitCoordinator {
       weatherCodeLabel,
       acquireOrbitImagery,
       cockpitSubjects,
+      chartSources,
     } = services;
     this._cockpitDisplayPortal = null;
     // The application's own subjects (services.cockpitSubjects), checked once.
@@ -102,6 +104,19 @@ export class CockpitCoordinator {
         acquireOrbitImagery,
         // The Contact card and Live Signals say which feeds are off.
         isLayerEnabled: (layerId) => this._isLayerEnabled(layerId),
+        // The Local page's field readings at the subject: values only.
+        layerValuesAt: (lat, lon) => fieldValuesAt(this._dataManager, lat, lon),
+        // The bridge radar's chart: its tile fetchers, whether Sea Marks is
+        // on and which cables the Submarine Cables layer loaded, whatever its
+        // source.
+        chartSources,
+        chartLayers: () => ({
+          seaMarks: this._isLayerEnabled('sea-marks'),
+          cables:
+            this._dataManager?.layers
+              ?.get?.('telegeography-submarine-cables')
+              ?.module?.loadedCables?.() ?? null,
+        }),
       },
       onVisionChange: (mode, active, options) =>
         this._setCockpitVision(mode, active, options),

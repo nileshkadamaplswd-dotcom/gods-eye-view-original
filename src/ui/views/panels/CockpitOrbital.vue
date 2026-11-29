@@ -23,6 +23,12 @@ import UiIcon from '../../kit/UiIcon.vue';
 // listeners; this view only reflects the store.
 
 const { orbital } = storeToRefs(useCockpitStore());
+// Where the orbital card stands: the right column's instrument box or the
+// briefing card's instrument page, as CockpitView says. Without one (the
+// view alone) it stays in the HUD.
+const props = defineProps({
+  instrumentTo: { type: String, default: null },
+});
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 
@@ -311,6 +317,7 @@ const lensStyle = computed(() => {
       </div>
       <!-- Under the vision selector: where the ground track is. -->
       <p v-if="placeText" id="cockpit-orbital-over" class="cockpit-orbital-over"><span>{{ t('CURRENTLY OVER') }}</span> <strong>{{ placeText }}</strong></p>
+      <Teleport defer :to="props.instrumentTo || 'body'" :disabled="!props.instrumentTo">
       <div class="cockpit-orbital-readout">
         <p class="cockpit-orbital-kicker">{{ mount !== null ? t('STATION VIEW · {name}', { name: mount }) : look.offset ? t('ORBITAL VIEW · OFF-NADIR') : t('ORBITAL VIEW · NADIR') }}</p>
         <div class="cockpit-orbital-title">
@@ -354,6 +361,7 @@ const lensStyle = computed(() => {
         </div>
         <p id="cockpit-orbital-focus" class="cockpit-orbital-focus" aria-live="polite">{{ focusText }}</p>
       </div>
+      </Teleport>
       <div class="cockpit-orbital-optics">
         <UiButton id="cockpit-orbital-zoom-out" ref="zoomOutButton" class="cockpit-orbital-zoom-button" :disabled="atWidest" :aria-label="t('Zoom out')" :title="t('Zoom out (−)')" aria-keyshortcuts="- _">−</UiButton>
         <span class="cockpit-orbital-zoom" aria-live="polite">{{ zoomText }}</span>

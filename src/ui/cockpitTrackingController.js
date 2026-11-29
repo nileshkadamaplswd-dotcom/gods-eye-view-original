@@ -548,8 +548,12 @@ function enterSubject(provider) {
   });
   this.publishPresenceView();
   this.publishRadar(null);
+  this.endRadarChart();
   this.signalItems = [];
   this.signalSignatures.clear();
+  // The last subject's field readings are another place's.
+  this.brief.fields = [];
+  this.localFieldsReadMs = -Infinity;
   this.showBriefPage(0);
   this.startBriefRotation();
   this.pushCockpitSignal('track', 'track', t('TRACK ACQUIRED'), frame.name);
@@ -671,9 +675,15 @@ export function enter({ kind = null } = {}) {
   });
   this.publishPresenceView();
   // Only a bridge has a radar.
-  if (!vessel) this.publishRadar(null);
+  if (!vessel) {
+    this.publishRadar(null);
+    this.endRadarChart();
+  }
   this.signalItems = [];
   this.signalSignatures.clear();
+  // The last subject's field readings are another place's.
+  this.brief.fields = [];
+  this.localFieldsReadMs = -Infinity;
   this.showBriefPage(0);
   this.startBriefRotation();
   const trackHeading = formatHeadingReadout(info.track ?? 0);
@@ -796,6 +806,7 @@ export function exit({ restoreTracking = true } = {}) {
   this.routeView.visible = false;
   this.clearPredictiveRoute();
   this.publishRadar(null);
+  this.endRadarChart();
   this.setVisionMode('optical');
   this.releaseCameraInput?.();
   this.releaseCameraInput = null;
@@ -819,8 +830,12 @@ export function exit({ restoreTracking = true } = {}) {
     resumeFollowing(this.viewer, followed);
     this.restoreTrackingFrame(entity);
   } else if (restoreTracking && vesselSubject) {
-    // Back to the selected vessel's map view, through the layer's own focus.
-    this.services.aisLiveVesselsLayer?.focusSelectedVessel?.();
+    // Back to the vessel's follow camera at its own range, as an aircraft
+    // returns to its tracking view: the bridge eye's range would leave the
+    // camera inside the hull. The layer's plain map focus is the fallback.
+    const layer = this.services.aisLiveVesselsLayer;
+    if (layer?.trackById?.(vesselSubject) !== true)
+      layer?.focusSelectedVessel?.();
   } else if (restoreTracking && satelliteSubject !== null) {
     // Back to the satellite's follow camera, through the layer's own refocus;
     // from a station, on its home entry.
