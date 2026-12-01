@@ -1528,6 +1528,7 @@ async function main() {
         })),
         storage: Object.fromEntries(Object.entries(localStorage)),
         utilityLayout: useCockpitStore().utilityLayout,
+        presence: useCockpitStore().presence,
       };
       let result = {};
       try {
@@ -1721,6 +1722,7 @@ async function main() {
       display.click();
       await waitForLayout();
 
+      useCockpitStore().publishPresence({ ...prior.presence, active: true });
       manager.cockpitView.syncSignalLayout();
       radio.click();
       await waitForLayout();
@@ -1734,14 +1736,29 @@ async function main() {
       radio.click();
       await waitForLayout();
 
-      const radioNavigationAvailable = [
-        document.getElementById('cockpit-radio-prev-btn'),
-        document.getElementById('cockpit-radio-next-btn'),
-      ].every((button) => button?.isConnected && !button.disabled);
-      // Station tags and the tuner stay in Context.
-      const detailsExcluded = !document.querySelector(
-        '#cockpit-radio-panel .city-filter__strip, #cockpit-radio-panel #radio-tuner',
+      const radioDirectory = document.querySelector('#cockpit-radio-panel [data-list-card="cockpit-radio-directory"]');
+      const radioNavigationAvailable = Boolean(radioDirectory?.querySelector('[data-list-key]'));
+      const sharedRadioControlsPortaled = Boolean(
+        radioDirectory?.querySelector('.city-filter__strip')
+        && radioDirectory.querySelector('#radio-panel'),
       );
+      const radioPanel = document.getElementById('cockpit-radio-panel');
+      const radioWindow = radioPanel.closest('.cockpit-utility-control');
+      const filterStrip = radioDirectory?.querySelector('.city-filter__strip');
+      const filterToggle = radioDirectory?.querySelector('.city-filter__toggle');
+      const radioFits = () => radioWindow.scrollWidth <= radioWindow.clientWidth + 1
+        && radioDirectory.getBoundingClientRect().width <= radioPanel.clientWidth;
+      const collapsedFiltersFit = Boolean(filterToggle
+        && filterToggle.getAttribute('aria-expanded') === 'false'
+        && filterStrip.scrollWidth > filterStrip.clientWidth
+        && filterToggle.getBoundingClientRect().right <= radioDirectory.getBoundingClientRect().right
+        && radioFits());
+      filterToggle?.click();
+      await waitForLayout();
+      const expandedFiltersFit = Boolean(filterToggle?.getAttribute('aria-expanded') === 'true'
+        && filterStrip.scrollWidth <= filterStrip.clientWidth + 1
+        && radioFits());
+      filterToggle?.click();
       const scenesHidden = getComputedStyle(scene).display === 'none';
       radio.click();
 
@@ -1779,7 +1796,9 @@ async function main() {
         radioOpened,
         mutuallyExclusive,
         radioNavigationAvailable,
-        detailsExcluded,
+        sharedRadioControlsPortaled,
+        collapsedFiltersFit,
+        expandedFiltersFit,
         scenesHidden,
         mapProviderUtilityStable,
         hudInteractionsExact: layoutSteps.map((step) => step.hud).join('>')
@@ -1833,6 +1852,8 @@ async function main() {
         manager.setPanelCollapsed('global-context-panel', prior.contextCollapsed);
         if (display.getAttribute('aria-expanded') !== String(prior.displayExpanded)) display.click();
         if (radio.getAttribute('aria-expanded') !== String(prior.radioExpanded)) radio.click();
+        useCockpitStore().publishPresence(prior.presence);
+        await waitForLayout();
         hud.hidden = prior.hudHidden;
         signal.hidden = prior.signalHidden;
         manager.cockpitView.publishUtilityLayout(prior.utilityLayout);
@@ -1877,13 +1898,13 @@ async function main() {
       return result;
     });
     check(
-      'Cockpit portals the standard focused Display groups and keeps compact-only Radio',
+      'Cockpit portals the standard focused Display groups and reuses the Radio station directory and tuner',
       cockpitCompactControls.displayOpened
         && cockpitCompactControls.sharedDisplayControlsPortaled
         && cockpitCompactControls.radioOpened
         && cockpitCompactControls.mutuallyExclusive
         && cockpitCompactControls.radioNavigationAvailable
-        && cockpitCompactControls.detailsExcluded
+        && cockpitCompactControls.sharedRadioControlsPortaled
         && cockpitCompactControls.scenesHidden
         && cockpitCompactControls.mapProviderUtilityStable
         && cockpitCompactControls.hudInteractionsExact
@@ -1893,6 +1914,14 @@ async function main() {
         && cockpitCompactControls.models3dLayersSynchronized
         && cockpitCompactControls.restoredExactly,
       JSON.stringify(cockpitCompactControls),
+    );
+    check(
+      'Cockpit Radio clips collapsed tags and wraps expanded tags inside the card',
+      cockpitCompactControls.collapsedFiltersFit && cockpitCompactControls.expandedFiltersFit,
+      JSON.stringify({
+        collapsed: cockpitCompactControls.collapsedFiltersFit,
+        expanded: cockpitCompactControls.expandedFiltersFit,
+      }),
     );
     check(
       'an expanded Cockpit left panel stops above CONTACT and still toggles layers',
