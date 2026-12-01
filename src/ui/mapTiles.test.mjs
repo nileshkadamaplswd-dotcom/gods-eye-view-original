@@ -2,7 +2,15 @@
 // Mercator position as the rest of the app (stories' thumbnails).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pinMap, legacyPinMap, TILE_MAX_LAT, tileBlock } from './mapTiles.js';
+import {
+  cardImagery,
+  pinMap,
+  legacyPinMap,
+  setCardImagery,
+  TILE_MAX_LAT,
+  tileBlock,
+} from './mapTiles.js';
+import { ESRI_PLACES_TILES, ESRI_TILES } from '../maps/attribution.js';
 import { tilePosition } from '../stories/thumbs.js';
 
 test('the tile block centres on the shared Web Mercator position, to the edge of the map', () => {
@@ -41,4 +49,34 @@ test('pin maps retain both tile limits and reject polar positions', () => {
     assert.equal(pinMap(outside, 10), null);
     assert.equal(legacyPinMap(`card-map:13/${outside}/10`), null);
   }
+});
+
+test('card imagery is Esri with its place names until the map sources name other, or none', () => {
+  const esri = cardImagery();
+  assert.equal(esri.tiles, ESRI_TILES);
+  assert.equal(esri.labels, ESRI_PLACES_TILES);
+  const releaseCustom = setCardImagery({
+    tiles: 'https://imagery.example/{z}/{y}/{x}.jpg',
+    credit: 'Example',
+  });
+  const custom = cardImagery();
+  assert.equal(custom.tiles, 'https://imagery.example/{z}/{y}/{x}.jpg');
+  assert.equal(custom.labels, null, 'no Esri place names');
+  assert.equal(custom.creditFull, 'Example');
+  assert.equal(custom.labelsCredit, 'Example');
+  assert.equal(custom.labelsCreditFull, 'Example');
+  assert.ok(Object.isFrozen(custom));
+  assert.throws(() => setCardImagery({}), TypeError);
+  assert.throws(() => setCardImagery({ tiles: 1 }), TypeError);
+  assert.equal(cardImagery(), custom);
+  const releaseNone = setCardImagery(null);
+  assert.equal(cardImagery(), null);
+  releaseCustom();
+  assert.equal(cardImagery(), null, 'a release once replaced changes nothing');
+  releaseNone();
+  assert.equal(cardImagery(), esri);
+  const releaseDefault = setCardImagery(undefined);
+  assert.equal(cardImagery(), esri);
+  releaseDefault();
+  assert.equal(cardImagery(), esri);
 });

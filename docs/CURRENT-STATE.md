@@ -981,8 +981,11 @@ position: an item without a photo (an aircraft without photo, route or model
 included) gets a close-up map (`CloseUpMap.vue`), drawn on one canvas from
 OpenFreeMap's vector tiles in the app's dark or light toner style (`src/ui/cardMap.js`,
 `src/ui/cardMapStyle.js`), with the item's mark glowing in the accent colour
-and "© OpenStreetMap contributors · © OpenMapTiles" at its top. The
-top-corner Light map button switches the close-up and map-backed pins together.
+and "© OpenStreetMap contributors · © OpenMapTiles" at its top. Hazard cards
+(earthquakes, FIRMS, fire perimeters and cyclones) draw Esri World Imagery
+or the map sources' `cardImagery`. With `cardImagery: null` they use the
+vector map. The top-corner Light map button switches the vector close-up and
+map-backed pins together.
 Dark is the default and the browser keeps the selected style. Its tiles
 come through the OpenFreeMap owner the traffic layer and outlines share; each
 is painted once as it loads, and a map whose tiles cannot be read stays plain
@@ -1444,7 +1447,8 @@ after enough movement to change the footprint, with a minimum interval between
 captures (`SatelliteGroundView.vue`). A
 vessel shows its Open Vessel Photos photo, a satellite the ground beneath it
 from Esri World Imagery with World Boundaries and Places labels over it
-(`SatelliteGroundView.vue`). The ground view stands back so the swath, drawn
+(`SatelliteGroundView.vue`; an app's map sources can name other imagery, or
+none, as `cardImagery`). The ground view stands back so the swath, drawn
 to scale as a faint 1 px circle, takes about 45% of the image's width
 (`groundFrame` in `src/ui/satelliteSwath.js` picks the tile zoom from the
 swath and the view's width, and scales tiles and circle together); a swath

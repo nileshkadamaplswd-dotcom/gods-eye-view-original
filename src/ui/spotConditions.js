@@ -3,7 +3,7 @@ import { codeWord } from '../data/entityContext.js';
 import { adaptFirmsRecords } from '../data/firmsAdapt.js';
 import { fireDetectionKey } from '../data/firmsLabels.js';
 import { greatCircleKm } from '../geoDistance.js';
-import { formatNumber, msg, t, tn } from '../i18n/index.js';
+import { formatNumber, formatUtcDayMonth, msg, t, tn } from '../i18n/index.js';
 import { createUsgsEarthquakeSource } from '../layers/earthquakes/source.js';
 import { createCycloneSource } from '../layers/cyclones/source.js';
 import { createWfigsPerimeterSource } from '../layers/perimeters/source.js';
@@ -71,31 +71,21 @@ function hazardSource(name, byDefault) {
   if (!source) throw new Error(`No ${name} source`);
   return source;
 }
+// Read as the layers read their sources. The kept snapshot is shared by
+// every card, so no card aborts it.
+const read = (name, byDefault) => () =>
+  hazardSource(name, byDefault).getSnapshot({
+    signal: new AbortController().signal,
+  });
 
 const quakes = (force) =>
-  snapshot(
-    'quakes',
-    () => hazardSource('earthquakes', createUsgsEarthquakeSource).getSnapshot(),
-    force,
-  );
+  snapshot('quakes', read('earthquakes', createUsgsEarthquakeSource), force);
 const storms = (force) =>
-  snapshot(
-    'storms',
-    () => hazardSource('cyclones', createCycloneSource).getSnapshot(),
-    force,
-  );
+  snapshot('storms', read('cyclones', createCycloneSource), force);
 const perimeters = (force) =>
-  snapshot(
-    'perimeters',
-    () => hazardSource('perimeters', createWfigsPerimeterSource).getSnapshot(),
-    force,
-  );
+  snapshot('perimeters', read('perimeters', createWfigsPerimeterSource), force);
 const fires = (force) =>
-  snapshot(
-    'fires',
-    () => hazardSource('fires', createFirmsSource).getSnapshot(),
-    force,
-  );
+  snapshot('fires', read('fires', createFirmsSource), force);
 
 // English compass points, which the UI shows through t().
 const COMPASS = [
@@ -188,6 +178,11 @@ export async function hazardReadNear(
       at,
     });
   }
+  const shownAt = Number.isFinite(perimeterSnap?.at)
+    ? perimeterSnap.at
+    : Infinity;
+  // A time after the moment shown is unknown in this snapshot.
+  const known = (time) => (time > shownAt ? null : time);
   for (const fire of perimeterSnap?.fires || []) {
     if (excludeKey === `fire-perimeters:${fire.stableId}`) continue;
     // The point the fire's card stands on, close enough for "how far".
@@ -209,7 +204,7 @@ export async function hazardReadNear(
       ]
         .filter(Boolean)
         .join(' · '),
-      time: fire.updatedTime || fire.discoveredTime || null,
+      time: known(fire.updatedTime) || known(fire.discoveredTime) || null,
       at,
     });
   }
@@ -231,6 +226,8 @@ export async function hazardReadNear(
     const nearest = hits.reduce((a, b) =>
       greatCircleKm(here, a) <= greatCircleKm(here, b) ? a : b,
     );
+    // An archived snapshot names its 24 h window, as the FIRMS layer does.
+    const end = new Date(Number.isFinite(fireSnap?.at) ? fireSnap.at : NaN);
     add({
       kind: 'hotspots',
       icon: 'local_fire_department',
@@ -239,7 +236,12 @@ export async function hazardReadNear(
         '{count} satellite fire hit',
         '{count} satellite fire hits',
       ),
-      detail: t('last day'),
+      detail: Number.isNaN(end.getTime())
+        ? t('last day')
+        : t('24 h to {day} {time} UTC', {
+            day: formatUtcDayMonth(end.getTime()),
+            time: end.toISOString().slice(11, 16),
+          }),
       time: null,
       at: nearest,
     });

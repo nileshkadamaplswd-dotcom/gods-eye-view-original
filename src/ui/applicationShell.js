@@ -89,6 +89,7 @@ import { useLocationStore } from './stores/location.js';
 import { useOmnibarStore } from './stores/omnibar.js';
 import { useEntityCardStore } from './stores/entityCard.js';
 import { focusInCard } from './cardFocus.js';
+import { setCardImagery } from './mapTiles.js';
 import { useLayerCountsStore } from './stores/layerCounts.js';
 import { installEntityContext } from './entityContextBridge.js';
 import { createLayerCounts } from './layerCounts.js';
@@ -775,6 +776,10 @@ export class StyleManager extends ShellFacade {
     // re-arms its own ticker if the batch is still running.
     this._feedback.observeVisibility();
     this._layerBindings.observeCamera();
+    // Last, so a constructor that throws leaves the card imagery as it was.
+    this._releaseCardImagery = setCardImagery(
+      mapStackController?.getCardImagery?.(),
+    );
   }
 
   // Compatibility reads for existing controls, scene snapshots and Cockpit.
@@ -1971,6 +1976,8 @@ export class StyleManager extends ShellFacade {
     this._mapSourceControls?.destroy();
     useDisplayStore(applicationPinia()).connectMapSource(null);
     useDisplayStore(applicationPinia()).publishMapSource(null);
+    this._releaseCardImagery?.();
+    this._releaseCardImagery = null;
     this._cameraOrientationControls?.destroy();
     this._releaseGlobeActions();
     this._cctvControls?.destroy();

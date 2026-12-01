@@ -582,6 +582,14 @@ engine as the controller's and `createDefaultMapSources`' `engine` option.
 Without one, constructing a controller throws, naming that export.
 
 A registry supplies `sources`, `defaultId`, `unknownId` and optional `recoveryId`.
+The registry can set `cardImagery` for hazard close-ups and satellite ground
+views. `tiles` is required and holds `{z}`, `{x}` and `{y}`. The optional
+`labels` template adds place names to the ground view. `creditFull` and
+`labelsCredit` default to `credit`. For the expanded label credit,
+`labelsCreditFull` falls back to `labelsCredit`, then `creditFull`, then
+`credit`. With `cardImagery: null`, hazard cards use the vector card map
+and the ground view shows only its label. Omitting `cardImagery` selects
+Esri World Imagery with Esri's place names on the ground view.
 Each source has a user-facing `descriptor`, availability/reason, and either an
 `imagery({ signal })` factory or a supplied `tileset`/`createTileset({ signal })`.
 Imagery sources can share a terrain definition with a stable `id` and
